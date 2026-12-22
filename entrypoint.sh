@@ -72,11 +72,9 @@ start_tailscale() {
     sleep 1
   done
 
-  # Store the Tailscale IP for reference
   TS_IP=$(tailscale $TS_GLOBAL_ARGS ip -4 2>/dev/null || echo "")
   if [ -n "$TS_IP" ]; then
     echo "Tailscale IP: $TS_IP"
-    export TAILSCALE_IP="$TS_IP"
   fi
 
   # Set up TCP forwarding for Ollama through Tailscale
@@ -109,7 +107,6 @@ parse_url() {
 
 # prefix variables to avoid conflicts and run parse url function on arg url
 PREFIX="N8N_DB_" parse_url "$DATABASE_URL"
-echo "$N8N_DB_SCHEME://$N8N_DB_USER:$N8N_DB_PASSWORD@$N8N_DB_HOSTPORT/$N8N_DB_DATABASE"
 # Separate host and port    
 N8N_DB_HOST="$(echo $N8N_DB_HOSTPORT | sed -e 's,:.*,,g')"
 N8N_DB_PORT="$(echo $N8N_DB_HOSTPORT | sed -e 's,^.*:,:,g' -e 's,.*:\([0-9]*\).*,\1,g' -e 's,[^0-9],,g')"
@@ -121,7 +118,9 @@ export DB_POSTGRESDB_DATABASE=$N8N_DB_DATABASE
 export DB_POSTGRESDB_USER=$N8N_DB_USER
 export DB_POSTGRESDB_PASSWORD=$N8N_DB_PASSWORD
 
-start_tailscale
+# In the background: Heroku kills the dyno if n8n does not bind its port within 60 seconds,
+# and a failing Tailscale login alone can take that long.
+start_tailscale &
 
 # kickstart nodemation
 n8n
